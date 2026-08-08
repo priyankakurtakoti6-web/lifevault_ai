@@ -80,4 +80,68 @@ lifevault-ai/
 
 ## Deploying
 
-The backend is a stateless Express app — containerize with a standard Node Dockerfile, put it behind Nginx/ALB, and point `DATA_DIR` at a persistent volume (or swap `db/store.js` for a managed database) for the Cloud Platform / Docker / Kubernetes / Auto-scaling deployment shown in the architecture diagram.
+The app ships with a `Dockerfile` and `docker-compose.yml`, and stores data in `backend/db/data/*.json`.
+**That folder must sit on a persistent volume** — the data layer is a real (if simple) database, not
+scratch space, so any host whose filesystem resets on redeploy/restart will silently wipe every user,
+triage record, and referral.
+
+### Push to GitHub
+
+```bash
+git remote add origin https://github.com/<your-username>/lifevault-ai.git
+git branch -M main
+git push -u origin main
+```
+
+(`.gitignore` already excludes `node_modules/`, `backend/db/data/`, and `.env` — verify with
+`git status` before your first push that none of those show up staged.)
+
+### Option A — Railway (easiest, supports persistent volumes on the free trial)
+
+1. [railway.app](https://railway.app) → New Project → **Deploy from GitHub repo** → select this repo.
+   Railway auto-detects the `Dockerfile`.
+2. Add a **Volume**, mount path `/app/backend/db/data`.
+3. Add environment variables: `JWT_SECRET` (generate one — see `backend/.env.example`) and
+   `PUBLIC_BASE_URL` (Railway's generated `*.up.railway.app` URL, for the QR emergency-access links).
+4. Deploy. Railway gives you a public HTTPS URL immediately.
+
+Railway's free trial includes a small usage credit and volume storage, then runs ~$5/mo (Hobby plan)
+for an always-on service with a persistent volume — reasonable for a live demo or small pilot.
+
+### Option B — Fly.io (more control, usage-based billing, persistent volumes)
+
+```bash
+fly launch          # detects the Dockerfile, creates fly.toml
+fly volumes create lifevault_data --size 1
+# in fly.toml, mount it: [[mounts]] source="lifevault_data" destination="/app/backend/db/data"
+fly secrets set JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('hex'))")
+fly deploy
+```
+
+### Option C — Your own VPS (Docker Compose, as already configured)
+
+```bash
+git clone https://github.com/<your-username>/lifevault-ai.git
+cd lifevault-ai
+echo "JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('hex'))")" > .env
+docker compose up -d --build
+```
+
+`docker-compose.yml` already mounts `backend/db/data` as a named volume, so data survives
+`docker compose down` / container restarts.
+
+### ⚠️ A platform to avoid for this app specifically
+
+**Render's free web-service tier has no persistent disk** — its filesystem is ephemeral and resets on
+every redeploy or spin-down, which would silently delete all patient/user data. Render works fine for
+this app *only* on a paid tier with an attached persistent disk, or if you first migrate `db/store.js`
+to Render's managed Postgres.
+
+### Before going live with real users
+
+- Set a real `JWT_SECRET` (the code falls back to a hardcoded dev secret if the env var is missing —
+  fine for local testing, not for production).
+- Consider migrating off the JSON-file store to Postgres/MongoDB and adding encryption at rest for
+  health-record fields (symptoms, chronic conditions, allergies) — see the "Notes on the Prototype"
+  section above.
+- Set up regular backups of the data volume regardless of which host you choose.
