@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LifeVault AI — Rural Healthcare Triage & Referral</title>
+<link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div id="navMount"></div>
+
+<section class="hero" id="heroSection">
+  <h1>LIFEVAULT AI</h1>
+  <p data-i18n="tagline">AI-Powered Rural Healthcare Triage and Referral System</p>
+  <div class="cta">
+    <button class="btn btn-primary" onclick="document.getElementById('authSection').scrollIntoView({behavior:'smooth'})" data-i18n="getStarted">Get Started</button>
+    <a href="/emergency.html" class="btn btn-outline">🚑 Emergency QR Access</a>
+    <button class="btn btn-outline" id="listenHeroBtn">🔊 Listen</button>
+  </div>
+  <div class="layer-badges">
+    <span>🧠 AI Symptom Analysis</span>
+    <span>📊 Risk Prediction</span>
+    <span>🏥 Hospital Referral</span>
+    <span>📱 QR Emergency Access</span>
+    <span>🎙️ Voice & Multi-language</span>
+  </div>
+</section>
+
+<section class="feature-strip">
+  <h2>How LifeVault AI Helps</h2>
+  <div class="container grid grid-4">
+    <div class="card feature-card">
+      <div class="icon">📋</div>
+      <h3>Symptom Input & AI Chat</h3>
+      <p class="muted">Describe symptoms by text or voice in your local language and get instant AI triage.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="icon">🚦</div>
+      <h3>Risk Prediction</h3>
+      <p class="muted">Low / Medium / High urgency scoring to prioritize care fast.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="icon">🏥</div>
+      <h3>Hospital Referral</h3>
+      <p class="muted">Location-based recommendations by specialty, beds and availability.</p>
+    </div>
+    <div class="card feature-card">
+      <div class="icon">🔗</div>
+      <h3>QR Emergency Access</h3>
+      <p class="muted">First responders scan a QR code for instant access to critical health data.</p>
+    </div>
+  </div>
+</section>
+
+<section class="auth-wrap" id="authSection">
+  <div class="card auth-card">
+    <div class="auth-tabs">
+      <button id="tabLogin" class="active" data-i18n="login">Login</button>
+      <button id="tabRegister" data-i18n="register">Register</button>
+    </div>
+
+    <div id="errorBox" class="error-box hidden"></div>
+    <div id="successBox" class="success-box hidden"></div>
+
+    <!-- LOGIN FORM -->
+    <form id="loginForm">
+      <h2 data-i18n="welcome">Welcome back</h2>
+      <div class="field">
+        <label data-i18n="phone">Phone Number</label>
+        <div class="voice-input-wrap">
+          <input type="tel" id="loginPhone" placeholder="e.g. 9900011122" required />
+          <button type="button" class="mic-btn" id="loginPhoneMic" title="Speak your phone number">🎤</button>
+        </div>
+      </div>
+      <div class="field">
+        <label data-i18n="password">Password</label>
+        <input type="password" id="loginPassword" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="loginBtn" data-i18n="login">Login</button>
+      <button type="button" class="btn btn-outline btn-block mt-8" id="voiceHelpBtn">🎙️ Voice Help</button>
+      <p class="help-text mt-8">Demo accounts (after seeding): patient / 9900000001, doctor / 9900000002 — password: demo1234</p>
+    </form>
+
+    <!-- REGISTER FORM -->
+    <form id="registerForm" class="hidden">
+      <h2 data-i18n="register">Register</h2>
+      <div class="field">
+        <label data-i18n="role">I am a</label>
+        <select id="regRole">
+          <option value="patient">Patient</option>
+          <option value="health_worker">PHC / Health Worker</option>
+          <option value="doctor">Doctor / Hospital Staff</option>
+          <option value="ambulance">Ambulance / Emergency Services</option>
+        </select>
+      </div>
+      <div class="field">
+        <label data-i18n="name">Full Name</label>
+        <input type="text" id="regName" required />
+      </div>
+      <div class="field">
+        <label data-i18n="phone">Phone Number</label>
+        <div class="voice-input-wrap">
+          <input type="tel" id="regPhone" placeholder="10-digit mobile number" required />
+          <button type="button" class="mic-btn" id="regPhoneMic" title="Speak your phone number">🎤</button>
+        </div>
+      </div>
+      <div class="field">
+        <label data-i18n="password">Password</label>
+        <div class="voice-input-wrap">
+          <input type="password" id="regPassword" minlength="6" required />
+        </div>
+      </div>
+      <div class="field">
+        <label>Preferred Language</label>
+        <select id="regLang">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="registerBtn" data-i18n="register">Register</button>
+    </form>
+  </div>
+</section>
+
+<div class="footer">LifeVault AI &copy; 2026 — Prototype build. Not a substitute for professional medical advice. In a medical emergency, call your local emergency number immediately.</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/voice-assistant.js"></script>
+<script>
+  // First-time visitors pick a language before seeing anything else.
+  if (!localStorage.getItem('lv_lang')) {
+    window.location.href = '/language-select.html';
+  }
+
+  Auth.redirectIfLoggedIn();
+  renderNavbar(document.getElementById('navMount'));
+
+  // The "Preferred Language" dropdown on the register form used to always
+  // default to its first <option> (English), even when the person had
+  // already picked Hindi/Kannada/Tamil on the language-select screen. That
+  // meant new accounts got saved with language:'en' regardless of what was
+  // chosen, and the dashboard (which trusts the SAVED user.language over
+  // the device's local pick) would silently fall back to English after
+  // registration. Pre-fill it with the language already in effect.
+  const regLangSel = document.getElementById('regLang');
+  if (regLangSel) regLangSel.value = I18n.current();
+
+  // Speak the tagline + instructions aloud for illiterate users.
+  document.getElementById('listenHeroBtn').addEventListener('click', () => {
+    VoiceAssistant.speak(I18n.t('tagline') + '. ' + I18n.t('getStarted') + '.');
+  });
+
+  // Speech-to-text for phone number fields: speaks digits back for confirmation.
+  function wirePhoneMic(btnId, inputId) {
+    const btn = document.getElementById(btnId);
+    const input = document.getElementById(inputId);
+    if (!btn || !input) return;
+    btn.addEventListener('click', async () => {
+      if (!VoiceAssistant.supportsSTT()) {
+        showToast(VoiceAssistant.phrase('micUnsupported'));
+        return;
+      }
+      try {
+        VoiceAssistant.speak(VoiceAssistant.phrase('listening'));
+        await new Promise(r => setTimeout(r, 800));
+        const transcript = await VoiceAssistant.listenOnce();
+        const digits = transcript.replace(/\D/g, '');
+        if (digits) {
+          input.value = digits;
+          VoiceAssistant.speak(digits.split('').join(' '));
+        } else {
+          showToast(`Heard: "${transcript}" — could not find a phone number.`);
+        }
+      } catch (e) { showToast('Could not hear you clearly. Please try again.'); }
+    });
+  }
+  wirePhoneMic('loginPhoneMic', 'loginPhone');
+  wirePhoneMic('regPhoneMic', 'regPhone');
+
+  // Voice Help: guides an illiterate user through login/register by voice.
+  document.getElementById('voiceHelpBtn').addEventListener('click', async () => {
+    VoiceAssistant.speak(VoiceAssistant.phrase('greeting') + ' ' +
+      (I18n.current() === 'en' ? 'Say "login" or "register" to begin.' : ''));
+    try {
+      await new Promise(r => setTimeout(r, 1600));
+      const said = (await VoiceAssistant.listenOnce()).toLowerCase();
+      if (said.includes('regist') || said.includes('पंजीक') || said.includes('ನೋಂದ') || said.includes('பதிவ')) {
+        tabRegister.click();
+        VoiceAssistant.speak('Please fill in your name and phone number, or use the microphone next to the phone field.');
+      } else {
+        tabLogin.click();
+        VoiceAssistant.speak('Please enter your phone number, or use the microphone next to the phone field.');
+      }
+    } catch (e) { /* ignore */ }
+  });
+
+  const tabLogin = document.getElementById('tabLogin');
+  const tabRegister = document.getElementById('tabRegister');
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+  const errorBox = document.getElementById('errorBox');
+  const successBox = document.getElementById('successBox');
+
+  function showError(msg) {
+    errorBox.textContent = msg; errorBox.classList.remove('hidden'); successBox.classList.add('hidden');
+  }
+  function clearMsgs() { errorBox.classList.add('hidden'); successBox.classList.add('hidden'); }
+
+  tabLogin.addEventListener('click', () => {
+    tabLogin.classList.add('active'); tabRegister.classList.remove('active');
+    loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); clearMsgs();
+  });
+  tabRegister.addEventListener('click', () => {
+    tabRegister.classList.add('active'); tabLogin.classList.remove('active');
+    registerForm.classList.remove('hidden'); loginForm.classList.add('hidden'); clearMsgs();
+  });
+
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearMsgs();
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true; btn.innerHTML = '<span class="loader"></span>';
+    try {
+      const phone = document.getElementById('loginPhone').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const data = await Api.post('/auth/login', { phone, password });
+      Auth.setSession(data.user, data.token);
+      window.location.href = '/pages/dashboard.html';
+    } catch (err) {
+      showError(err.message);
+      btn.disabled = false; btn.textContent = I18n.t('login');
+    }
+  });
+
+  registerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearMsgs();
+    const btn = document.getElementById('registerBtn');
+    btn.disabled = true; btn.innerHTML = '<span class="loader"></span>';
+    try {
+      const payload = {
+        name: document.getElementById('regName').value.trim(),
+        phone: document.getElementById('regPhone').value.trim(),
+        password: document.getElementById('regPassword').value,
+        role: document.getElementById('regRole').value,
+        language: document.getElementById('regLang').value
+      };
+      const data = await Api.post('/auth/register', payload);
+      Auth.setSession(data.user, data.token);
+      window.location.href = '/pages/dashboard.html';
+    } catch (err) {
+      showError(err.message);
+      btn.disabled = false; btn.textContent = I18n.t('register');
+    }
+  });
+</script>
+</body>
+</html>

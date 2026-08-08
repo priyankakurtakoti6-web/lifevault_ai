@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Choose Your Language — LifeVault AI</title>
+<link rel="stylesheet" href="/css/style.css" />
+<style>
+  .lang-gate { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; background:linear-gradient(160deg,#0e1e57,#12266b); }
+  .lang-gate h1 { color:#fff; font-size:26px; margin-bottom:6px; }
+  .lang-gate p { color:#cfd6f2; margin-bottom:28px; font-size:15px; }
+  .lang-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; max-width:520px; width:100%; }
+  .lang-card { background:#fff; border-radius:16px; padding:26px 12px; cursor:pointer; border:3px solid transparent; transition:.15s; }
+  .lang-card:hover, .lang-card:active { border-color:#f5a623; transform:scale(1.03); }
+  .lang-card .flag { font-size:34px; display:block; margin-bottom:8px; }
+  .lang-card .native { font-size:22px; font-weight:700; color:#12266b; display:block; }
+  .lang-card .english { font-size:13px; color:#666; margin-top:2px; display:block; }
+  .replay-btn { margin-top:26px; background:transparent; border:1px solid #cfd6f2; color:#cfd6f2; padding:10px 18px; border-radius:24px; cursor:pointer; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="lang-gate">
+  <h1>🗣️ Choose Your Language</h1>
+  <p>Tap a card. It will be read aloud for you.</p>
+  <div class="lang-grid" id="langGrid"></div>
+  <button class="replay-btn" id="replayBtn">🔊 Play again</button>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/voice-assistant.js"></script>
+<script>
+  const OPTIONS = [
+    { code: 'en', flag: '🇬🇧', native: 'English', english: 'English' },
+    { code: 'hi', flag: '🇮🇳', native: 'हिन्दी', english: 'Hindi' },
+    { code: 'kn', flag: '🇮🇳', native: 'ಕನ್ನಡ', english: 'Kannada' },
+    { code: 'ta', flag: '🇮🇳', native: 'தமிழ்', english: 'Tamil' }
+  ];
+  const SPOKEN_NAME = { en: 'English', hi: 'हिन्दी', kn: 'ಕನ್ನಡ', ta: 'தமிழ்' };
+
+  const grid = document.getElementById('langGrid');
+  grid.innerHTML = OPTIONS.map(o => `
+    <div class="lang-card" data-code="${o.code}">
+      <span class="flag">${o.flag}</span>
+      <span class="native">${o.native}</span>
+      <span class="english">${o.english}</span>
+    </div>
+  `).join('');
+
+  async function announceAll() {
+    // Speak each language name once, in its own language, back to back.
+    // We now AWAIT each utterance's real completion (VoiceAssistant.speak
+    // resolves on the browser's 'end' event) instead of firing on a fixed
+    // timer. The old fixed 1100ms timer both (a) fired before Kannada/Tamil
+    // voices had finished loading on first page load, and (b) cut longer
+    // phrases off partway — which is why only English/Hindi reliably played.
+    for (const o of OPTIONS) {
+      await VoiceAssistant.speak(SPOKEN_NAME[o.code], o.code);
+      await new Promise(r => setTimeout(r, 250)); // small gap between languages
+    }
+  }
+
+  grid.querySelectorAll('.lang-card').forEach(card => {
+    card.addEventListener('click', async () => {
+      const code = card.getAttribute('data-code');
+      I18n.set(code);
+      await VoiceAssistant.speak(SPOKEN_NAME[code] + '. ' + (code === 'en'
+        ? 'Language set to English.'
+        : code === 'hi' ? 'भाषा हिन्दी में सेट की गई।'
+        : code === 'kn' ? 'ಭಾಷೆ ಕನ್ನಡಕ್ಕೆ ಹೊಂದಿಸಲಾಗಿದೆ.'
+        : 'மொழி தமிழாக அமைக்கப்பட்டது.'), code);
+      window.location.href = '/index.html';
+    });
+  });
+
+  document.getElementById('replayBtn').addEventListener('click', announceAll);
+
+  // Try to speak automatically on load. Most mobile browsers block
+  // speechSynthesis until the page has a user gesture, so we still keep
+  // the "Play again" button as the reliable path — but we no longer
+  // silently swallow a failed Kannada/Tamil voice; announceAll() now
+  // actually waits for each language's voice to be ready before speaking.
+  setTimeout(announceAll, 400);
+</script>
+</body>
+</html>

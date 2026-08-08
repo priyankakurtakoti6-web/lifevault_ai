@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Local data store (patient/user data must never be committed)
+backend/db/data/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/

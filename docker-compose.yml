@@ -1,0 +1,17 @@
+version: "3.8"
+
+services:
+  lifevault-ai:
+    build: .
+    container_name: lifevault-ai
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - JWT_SECRET=change-this-in-production
+    volumes:
+      - lifevault_data:/app/backend/db/data
+    restart: unless-stopped
+
+volumes:
+  lifevault_data:

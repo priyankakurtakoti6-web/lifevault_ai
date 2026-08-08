@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Emergency Medical Access — LifeVault AI</title>
+<link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+<div class="emergency-header">
+  <span style="font-size:22px">🚑</span>
+  <div>
+    <div style="font-weight:800;font-size:16px">EMERGENCY MEDICAL ACCESS</div>
+    <div style="font-size:12px;opacity:.9">LifeVault AI — Critical Info for First Responders</div>
+  </div>
+</div>
+
+<div class="container" style="max-width:640px;margin:24px auto;padding:0 16px">
+
+  <div id="loadingBox" class="card" style="text-align:center">
+    <div class="loader" style="margin:0 auto;border-color:rgba(0,0,0,0.15);border-top-color:var(--red)"></div>
+    <p class="muted mt-16">Loading emergency medical record...</p>
+  </div>
+
+  <div id="errorBox" class="card hidden" style="text-align:center">
+    <div style="font-size:40px">⚠️</div>
+    <h3 class="mt-8">Invalid or Expired Code</h3>
+    <p class="muted">This emergency QR code could not be verified. No medical record is available.</p>
+  </div>
+
+  <div id="dataBox" class="hidden">
+    <div class="card mb-16">
+      <div class="flex-between">
+        <div>
+          <div style="font-size:13px" class="muted">Patient</div>
+          <div style="font-size:22px;font-weight:800" id="pName"></div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:13px" class="muted">Phone</div>
+          <div style="font-weight:700" id="pPhone"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2 mb-16">
+      <div class="card">
+        <div class="section-title">Age</div>
+        <div id="pAge" style="font-size:18px;font-weight:700"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">Blood Group</div>
+        <div id="pBlood" style="font-size:18px;font-weight:700;color:var(--red)"></div>
+      </div>
+    </div>
+
+    <div class="card mb-16">
+      <div class="section-title">⚠️ Allergies</div>
+      <div id="pAllergies" style="font-size:15px;font-weight:600"></div>
+    </div>
+
+    <div class="card mb-16">
+      <div class="section-title">Chronic Conditions</div>
+      <div id="pConditions"></div>
+    </div>
+
+    <div class="card mb-16">
+      <div class="section-title">Emergency Contact</div>
+      <div id="pContact" style="font-size:15px;font-weight:600"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Recent Health Records</div>
+      <div id="pRecords"></div>
+    </div>
+
+    <p class="help-text mt-16" style="text-align:center" id="footNote">
+      This is a read-only emergency summary shared via secure QR token. No login was required to view it.
+      For full history, the patient's care provider should be contacted.
+    </p>
+    <div style="text-align:center;margin-top:12px">
+      <button class="btn btn-outline" id="speakEmergencyBtn">🔊 <span id="speakBtnLabel">Read Aloud</span></button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/voice-assistant.js"></script>
+<script>
+(function () {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('token');
+  const loadingBox = document.getElementById('loadingBox');
+  const errorBox = document.getElementById('errorBox');
+  const dataBox = document.getElementById('dataBox');
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+
+  // This page has no login, so it can't use the scanning device's saved
+  // I18n.current() — it must speak and label everything in the PATIENT's
+  // own preferred language (returned by the backend), since the whole
+  // point is that an illiterate patient's own family/first-responder gets
+  // the record in the language the patient actually understands.
+  const EMG_STRINGS = {
+    en: { patient: 'Patient', phone: 'Phone', age: 'Age', bloodGroup: 'Blood Group', allergies: 'Allergies',
+      conditions: 'Chronic Conditions', contact: 'Emergency Contact', records: 'Recent Health Records',
+      notSpecified: 'Not specified', noneRecorded: 'None recorded', noRecords: 'No records on file.',
+      readAloud: 'Read Aloud', footnote: "This is a read-only emergency summary shared via secure QR token. No login was required to view it. For full history, the patient's care provider should be contacted.",
+      years: 'years', speak: (d, c) => [
+        `Patient: ${d.name || 'Unknown'}.`, `Age: ${d.age ? d.age + ' years' : 'not specified'}.`,
+        `Blood group: ${d.bloodGroup || 'not specified'}.`, `Allergies: ${d.allergies || 'none recorded'}.`,
+        c.length ? `Chronic conditions: ${c.join(', ')}.` : 'No chronic conditions recorded.',
+        `Emergency contact: ${d.emergencyContact || 'not specified'}.`
+      ].join(' ') },
+    hi: { patient: 'मरीज़', phone: 'फ़ोन', age: 'आयु', bloodGroup: 'ब्लड ग्रुप', allergies: 'एलर्जी',
+      conditions: 'पुरानी बीमारियां', contact: 'इमरजेंसी संपर्क', records: 'हाल के स्वास्थ्य रिकॉर्ड',
+      notSpecified: 'निर्दिष्ट नहीं', noneRecorded: 'दर्ज नहीं', noRecords: 'कोई रिकॉर्ड नहीं है।',
+      readAloud: 'सुनें', footnote: 'यह सुरक्षित क्यूआर टोकन के माध्यम से साझा किया गया एक इमरजेंसी सारांश है, केवल पढ़ने के लिए। इसे देखने के लिए लॉगिन आवश्यक नहीं था। पूरे इतिहास के लिए, मरीज़ के डॉक्टर से संपर्क करें।',
+      years: 'वर्ष', speak: (d, c) => [
+        `मरीज़: ${d.name || 'अज्ञात'}।`, `आयु: ${d.age ? d.age + ' वर्ष' : 'निर्दिष्ट नहीं'}।`,
+        `ब्लड ग्रुप: ${d.bloodGroup || 'निर्दिष्ट नहीं'}।`, `एलर्जी: ${d.allergies || 'दर्ज नहीं'}।`,
+        c.length ? `पुरानी बीमारियां: ${c.join(', ')}।` : 'कोई पुरानी बीमारी दर्ज नहीं है।',
+        `इमरजेंसी संपर्क: ${d.emergencyContact || 'निर्दिष्ट नहीं'}।`
+      ].join(' ') },
+    kn: { patient: 'ರೋಗಿ', phone: 'ಫೋನ್', age: 'ವಯಸ್ಸು', bloodGroup: 'ಬ್ಲಡ್ ಗ್ರೂಪ್', allergies: 'ಅಲರ್ಜಿಗಳು',
+      conditions: 'ದೀರ್ಘಕಾಲಿಕ ಸ್ಥಿತಿಗಳು', contact: 'ಎಮರ್ಜೆನ್ಸಿ ಸಂಪರ್ಕ', records: 'ಇತ್ತೀಚಿನ ಆರೋಗ್ಯ ರೆಕಾರ್ಡ್‌ಗಳು',
+      notSpecified: 'ನಿರ್ದಿಷ್ಟಪಡಿಸಿಲ್ಲ', noneRecorded: 'ದಾಖಲಾಗಿಲ್ಲ', noRecords: 'ಯಾವುದೇ ರೆಕಾರ್ಡ್ ಇಲ್ಲ.',
+      readAloud: 'ಕೇಳಿ', footnote: 'ಇದು ಸುರಕ್ಷಿತ ಕ್ಯೂಆರ್ ಟೋಕನ್ ಮೂಲಕ ಹಂಚಿಕೊಂಡ ಓದಲು-ಮಾತ್ರ ಎಮರ್ಜೆನ್ಸಿ ಸಾರಾಂಶ. ಇದನ್ನು ನೋಡಲು ಲಾಗಿನ್ ಅಗತ್ಯವಿಲ್ಲ. ಪೂರ್ಣ ಇತಿಹಾಸಕ್ಕಾಗಿ ರೋಗಿಯ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ.',
+      years: 'ವರ್ಷ', speak: (d, c) => [
+        `ರೋಗಿ: ${d.name || 'ಗೊತ್ತಿಲ್ಲ'}.`, `ವಯಸ್ಸು: ${d.age ? d.age + ' ವರ್ಷ' : 'ನಿರ್ದಿಷ್ಟಪಡಿಸಿಲ್ಲ'}.`,
+        `ಬ್ಲಡ್ ಗ್ರೂಪ್: ${d.bloodGroup || 'ನಿರ್ದಿಷ್ಟಪಡಿಸಿಲ್ಲ'}.`, `ಅಲರ್ಜಿಗಳು: ${d.allergies || 'ದಾಖಲಾಗಿಲ್ಲ'}.`,
+        c.length ? `ದೀರ್ಘಕಾಲಿಕ ಸ್ಥಿತಿಗಳು: ${c.join(', ')}.` : 'ಯಾವುದೇ ದೀರ್ಘಕಾಲಿಕ ಸ್ಥಿತಿ ದಾಖಲಾಗಿಲ್ಲ.',
+        `ಎಮರ್ಜೆನ್ಸಿ ಸಂಪರ್ಕ: ${d.emergencyContact || 'ನಿರ್ದಿಷ್ಟಪಡಿಸಿಲ್ಲ'}.`
+      ].join(' ') },
+    ta: { patient: 'நோயாளி', phone: 'தொலைபேசி', age: 'வயது', bloodGroup: 'இரத்த வகை', allergies: 'ஒவ்வாமைகள்',
+      conditions: 'நீண்டகால நோய்கள்', contact: 'அவசர தொடர்பு', records: 'சமீபத்திய சுகாதார பதிவுகள்',
+      notSpecified: 'குறிப்பிடப்படவில்லை', noneRecorded: 'பதிவு இல்லை', noRecords: 'பதிவுகள் இல்லை.',
+      readAloud: 'கேளுங்கள்', footnote: 'இது பாதுகாப்பான க்யூஆர் டோக்கன் மூலம் பகிரப்பட்ட படிக்க மட்டும் அவசரச் சுருக்கம். இதைக் காண உள்நுழைவு தேவையில்லை. முழு வரலாற்றுக்கு நோயாளியின் மருத்துவரை தொடர்பு கொள்ளவும்.',
+      years: 'வயது', speak: (d, c) => [
+        `நோயாளி: ${d.name || 'தெரியவில்லை'}.`, `வயது: ${d.age ? d.age + ' வயது' : 'குறிப்பிடப்படவில்லை'}.`,
+        `இரத்த வகை: ${d.bloodGroup || 'குறிப்பிடப்படவில்லை'}.`, `ஒவ்வாமைகள்: ${d.allergies || 'பதிவு இல்லை'}.`,
+        c.length ? `நீண்டகால நோய்கள்: ${c.join(', ')}.` : 'நீண்டகால நோய்கள் பதிவு இல்லை.',
+        `அவசர தொடர்பு: ${d.emergencyContact || 'குறிப்பிடப்படவில்லை'}.`
+      ].join(' ') }
+  };
+
+  if (!token) {
+    loadingBox.classList.add('hidden');
+    errorBox.classList.remove('hidden');
+  } else {
+    fetch('/api/qr/emergency/' + encodeURIComponent(token))
+      .then(async (r) => {
+        if (!r.ok) throw new Error('not found');
+        return r.json();
+      })
+      .then((data) => {
+        const lang = data.language && EMG_STRINGS[data.language] ? data.language : 'en';
+        const S = EMG_STRINGS[lang];
+
+        loadingBox.classList.add('hidden');
+        dataBox.classList.remove('hidden');
+        document.getElementById('pName').textContent = data.name || 'Unknown';
+        document.getElementById('pPhone').textContent = data.phone || '—';
+        document.getElementById('pAge').textContent = data.age ? data.age + ' ' + S.years : S.notSpecified;
+        document.getElementById('pBlood').textContent = data.bloodGroup || S.notSpecified;
+        document.getElementById('pAllergies').textContent = data.allergies || S.noneRecorded;
+        document.getElementById('pContact').textContent = data.emergencyContact || S.notSpecified;
+        document.getElementById('footNote').textContent = S.footnote;
+        document.getElementById('speakBtnLabel').textContent = S.readAloud;
+        // Translate the static field labels too, so the card itself
+        // (not just the read-aloud voice) is in the patient's language.
+        document.querySelectorAll('.section-title').forEach(el => {
+          const t = el.textContent.trim();
+          if (t.includes('Allerg')) el.textContent = '⚠️ ' + S.allergies;
+          else if (t.includes('Chronic')) el.textContent = S.conditions;
+          else if (t.includes('Emergency Contact')) el.textContent = S.contact;
+          else if (t.includes('Recent Health')) el.textContent = S.records;
+          else if (t.trim() === 'Age') el.textContent = S.age;
+          else if (t.trim() === 'Blood Group') el.textContent = S.bloodGroup;
+        });
+
+        const conditions = data.chronicConditions || [];
+        document.getElementById('pConditions').innerHTML = conditions.length
+          ? conditions.map(c => `<span class="badge badge-medium">${esc(c)}</span>`).join(' ')
+          : `<span class="muted">${S.noneRecorded}</span>`;
+
+        const records = data.recentRecords || [];
+        document.getElementById('pRecords').innerHTML = records.length
+          ? records.map(r => `
+              <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+                <div style="font-weight:600">${esc(r.title || r.type)}</div>
+                <div class="muted" style="font-size:12.5px">${esc(r.type)} · ${new Date(r.createdAt).toLocaleString()}</div>
+              </div>`).join('')
+          : `<div class="empty-state">${S.noRecords}</div>`;
+
+        const speakNow = () => { if (window.VoiceAssistant) VoiceAssistant.speak(S.speak(data, conditions), lang); };
+        document.getElementById('speakEmergencyBtn').addEventListener('click', speakNow);
+        // First responders/family often need this hands-free — try to
+        // auto-play in the patient's own language. Browsers may block
+        // audio without a tap; the button above is the reliable fallback.
+        setTimeout(speakNow, 500);
+      })
+      .catch(() => {
+        loadingBox.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+      });
+  }
+})();
+</script>
+</body>
+</html>

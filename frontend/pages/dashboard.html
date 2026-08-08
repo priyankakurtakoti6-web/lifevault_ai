@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — LifeVault AI</title>
+<link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div id="navMount"></div>
+
+<div class="dash-shell">
+  <div class="sidebar" id="sidebar">
+    <a data-panel="overview" class="active">📊 <span data-i18n="panel_overview">Overview</span></a>
+    <a data-panel="symptoms" data-roles="patient,health_worker,doctor">🩺 <span data-i18n="panel_symptoms">Symptom Checker</span></a>
+    <a data-panel="records" data-roles="patient,health_worker,doctor">📁 <span data-i18n="panel_records">Health Records</span></a>
+    <a data-panel="qr" data-roles="patient">🔗 <span data-i18n="panel_qr">QR Emergency Access</span></a>
+    <a data-panel="hospitals">🏥 <span data-i18n="panel_hospitals">Hospitals</span></a>
+    <a data-panel="referrals">🚑 <span data-i18n="panel_referrals">Referral Dashboard</span></a>
+    <a data-panel="alerts">🔔 <span data-i18n="panel_alerts">Alerts</span></a>
+    <a data-panel="profile">👤 <span data-i18n="panel_profile">Profile</span></a>
+  </div>
+
+  <div class="main-panel">
+
+    <!-- OVERVIEW -->
+    <div class="panel active" id="panel-overview">
+      <div class="page-title"><span data-i18n="welcomeComma">Welcome,</span> <span id="ovName"></span> <button class="btn btn-ghost btn-sm" id="speakOverviewBtn">🔊 <span data-i18n="listen">Listen</span></button></div>
+      <div class="page-sub" data-i18n="appTagline">LifeVault AI — Rural Healthcare Triage and Referral System</div>
+      <div class="grid grid-4" id="statCards"></div>
+
+      <div class="card mt-24" id="quickActionsCard">
+        <div class="section-title" data-i18n="quickActions">Quick Actions</div>
+        <div class="flex gap-12" style="flex-wrap:wrap" id="quickActions"></div>
+      </div>
+
+      <div class="card mt-24">
+        <div class="flex-between mb-16">
+          <div class="section-title" style="margin-bottom:0" data-i18n="recentAlerts">Recent Alerts</div>
+          <a onclick="switchPanel('alerts')" style="cursor:pointer;font-size:13px" data-i18n="viewAll">View all →</a>
+        </div>
+        <div id="ovAlerts"><div class="empty-state" data-i18n="loading">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- SYMPTOM CHECKER -->
+    <div class="panel" id="panel-symptoms">
+      <div class="page-title">🩺 <span data-i18n="symptomInputTitle">Symptom Input & AI Chat</span></div>
+      <div class="page-sub" data-i18n="symptomInputSub">Describe symptoms in your own words. Our AI performs NLP analysis, risk scoring, and suggests nearby hospitals.</div>
+
+      <div class="grid grid-2">
+        <div>
+          <div class="chat-box">
+            <div class="chat-log" id="chatLog"></div>
+            <div class="chat-input-row">
+              <div class="voice-input-wrap" style="flex:1">
+                <input type="text" id="symptomInput" placeholder="Describe your symptoms..." data-i18n-ph="describeSymptoms" />
+                <button class="mic-btn" id="micBtn" title="Voice input">🎤</button>
+              </div>
+              <button class="btn btn-primary" id="sendSymptomBtn" data-i18n="send">Send</button>
+            </div>
+          </div>
+          <p class="help-text mt-8">⚠️ This is an AI triage aid, not a diagnosis. In a medical emergency, contact emergency services immediately.</p>
+        </div>
+        <div>
+          <div id="riskResultWrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HEALTH RECORDS -->
+    <div class="panel" id="panel-records">
+      <div class="page-title">📁 <span data-i18n="healthRecords">Health Records</span></div>
+      <div class="page-sub" data-i18n="healthRecordsSub">Medical history, reports, prescriptions and vaccination records.</div>
+
+      <div class="card mb-16">
+        <div class="section-title" data-i18n="addRecord">Add a Record</div>
+        <div class="grid grid-2">
+          <div class="field">
+            <label data-i18n="type">Type</label>
+            <select id="recType">
+              <option value="report">Report</option>
+              <option value="prescription">Prescription</option>
+              <option value="vaccination">Vaccination</option>
+              <option value="note">Note</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="title">Title</label>
+            <input type="text" id="recTitle" placeholder="e.g. Blood Test Report" />
+          </div>
+        </div>
+        <div class="field">
+          <label data-i18n="descDocText">Description / Document Text</label>
+          <div class="voice-input-wrap">
+            <textarea id="recDesc" rows="3" placeholder="Paste report text or notes here (OCR & NLP engine can explain it)"></textarea>
+          </div>
+        </div>
+        <div class="flex gap-12">
+          <button class="btn btn-primary" id="addRecordBtn">➕ <span data-i18n="addRecordBtn">Add Record</span></button>
+          <button class="btn btn-ghost" id="explainRecordBtn">🔍 <span data-i18n="explainOcr">Explain with OCR & NLP</span></button>
+        </div>
+        <div id="ocrExplainBox" class="mt-16 hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between">
+          <div class="section-title" data-i18n="history">History</div>
+          <button class="btn btn-ghost btn-sm" id="speakRecordsBtn">🔊 <span data-i18n="listen">Listen</span></button>
+        </div>
+        <div id="recordsList"><div class="empty-state" data-i18n="loading">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- QR EMERGENCY ACCESS -->
+    <div class="panel" id="panel-qr">
+      <div class="page-title">🔗 <span data-i18n="panel_qr">QR Emergency Access</span></div>
+      <div class="page-sub" data-i18n="qrSub">Generate a QR code that first responders can scan for instant access to your critical health information — no login required.</div>
+      <div class="card qr-box" id="qrCard">
+        <button class="btn btn-primary" id="genQrBtn" data-i18n="genQrBtn">Generate Emergency QR Code</button>
+      </div>
+    </div>
+
+    <!-- HOSPITALS -->
+    <div class="panel" id="panel-hospitals">
+      <div class="page-title">🏥 <span data-i18n="hospitalDashboard">Hospital Referral Dashboard</span> <button class="btn btn-ghost btn-sm" id="speakHospitalsBtn">🔊 <span data-i18n="listen">Listen</span></button></div>
+      <div class="page-sub" data-i18n="hospitalDashboardSub">Facilities, specialties, bed availability, and emergency capability.</div>
+
+      <div class="card mb-16 hidden" id="addHospitalCard">
+        <div class="section-title" data-i18n="registerHospitalTitle">Register / Update Hospital</div>
+        <div class="grid grid-3">
+          <div class="field"><label>Name</label><input id="hName" /></div>
+          <div class="field"><label>Tier</label>
+            <select id="hTier"><option>PHC</option><option>CHC</option><option>Taluk Hospital</option><option>District Hospital</option><option>Tertiary Care</option></select>
+          </div>
+          <div class="field"><label>Phone</label><input id="hPhone" /></div>
+          <div class="field"><label>Address</label><input id="hAddress" /></div>
+          <div class="field"><label>Beds Available</label><input type="number" id="hBeds" value="0" /></div>
+          <div class="field"><label>Total Beds</label><input type="number" id="hTotalBeds" value="0" /></div>
+          <div class="field"><label>Specialties (comma-separated)</label><input id="hSpecialties" placeholder="general, cardiology, trauma" /></div>
+          <div class="field"><label><input type="checkbox" id="hICU" /> Has ICU</label></div>
+          <div class="field"><label><input type="checkbox" id="hEmergency" /> Has Emergency</label></div>
+        </div>
+        <button class="btn btn-primary" id="saveHospitalBtn" data-i18n="saveHospitalBtn">Save Hospital</button>
+      </div>
+
+      <div class="card mb-16">
+        <button class="btn btn-primary" id="findNearestBtn" data-i18n="findNearestBtn">📍 Find Nearest Hospitals (GPS)</button>
+        <p class="muted mt-8" data-i18n="basedOnTriage">Ranked by distance, matching specialty and current risk level.</p>
+        <div id="nearestHospitalsResult" class="mt-16"></div>
+      </div>
+
+      <div class="grid grid-3" id="hospitalsList"><div class="empty-state">Loading...</div></div>
+    </div>
+
+    <!-- REFERRALS -->
+    <div class="panel" id="panel-referrals">
+      <div class="page-title">🚑 <span data-i18n="referralsTitle">Referrals</span></div>
+      <div class="page-sub" id="referralsSub">Track patient referrals from triage to admission.</div>
+
+      <div class="card mb-16 hidden" id="newReferralCard">
+        <div class="section-title" data-i18n="createReferralTitle">Create Referral</div>
+        <div class="grid grid-3">
+          <div class="field"><label data-i18n="hospitalLabel">Hospital</label><select id="refHospital"></select></div>
+          <div class="field"><label data-i18n="riskLevelLabel">Risk Level</label>
+            <select id="refRisk"><option>Low</option><option>Medium</option><option>High</option></select>
+          </div>
+          <div class="field"><label data-i18n="reasonLabel">Reason</label><input id="refReason" placeholder="e.g. suspected fracture" /></div>
+        </div>
+        <label class="flex gap-8" style="font-size:13.5px;margin-bottom:10px"><input type="checkbox" id="refAmbulance" /> <span data-i18n="needsAmbulanceLabel">Needs ambulance</span></label>
+        <button class="btn btn-primary" id="createReferralBtn" data-i18n="createReferralBtn">Create Referral</button>
+      </div>
+
+      <div class="card">
+        <div class="flex gap-8 mb-16" id="referralFilters">
+          <button class="btn btn-ghost btn-sm active-filter" data-status="" data-i18n="filterAll">All</button>
+          <button class="btn btn-ghost btn-sm" data-status="Pending" data-i18n="filterPending">Pending</button>
+          <button class="btn btn-ghost btn-sm" data-status="Accepted" data-i18n="filterAccepted">Accepted</button>
+          <button class="btn btn-ghost btn-sm" data-status="In Transit" data-i18n="filterInTransit">In Transit</button>
+          <button class="btn btn-ghost btn-sm" data-status="Admitted" data-i18n="filterAdmitted">Admitted</button>
+          <button class="btn btn-ghost btn-sm" data-status="Completed" data-i18n="filterCompleted">Completed</button>
+        </div>
+        <div id="referralsList"><div class="empty-state">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- ALERTS -->
+    <div class="panel" id="panel-alerts">
+      <div class="page-title">🔔 <span data-i18n="alertsTitle">Alerts & Notifications</span> <button class="btn btn-ghost btn-sm" id="speakAlertsBtn">🔊 <span data-i18n="listen">Listen</span></button></div>
+      <div class="page-sub" data-i18n="alertsSub">Real-time updates on triage, referrals and bed availability.</div>
+      <div class="card"><div id="alertsList"><div class="empty-state" data-i18n="loading">Loading...</div></div></div>
+    </div>
+
+    <!-- PROFILE -->
+    <div class="panel" id="panel-profile">
+      <div class="page-title">👤 <span data-i18n="panel_profile">Profile</span></div>
+      <div class="card" style="max-width:520px">
+        <div class="field"><label data-i18n="name">Name</label><input id="profName" /></div>
+        <div class="field"><label data-i18n="preferredLanguage">Language</label>
+          <select id="profLang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option><option value="ta">தமிழ்</option></select>
+        </div>
+        <div class="field"><label data-i18n="age">Age</label><input type="number" id="profAge" /></div>
+        <div class="field"><label data-i18n="bloodGroup">Blood Group</label><input id="profBlood" placeholder="e.g. O+" /></div>
+        <div class="field"><label data-i18n="allergies">Allergies</label><input id="profAllergies" /></div>
+        <div class="field"><label data-i18n="chronicConditions">Chronic Conditions (comma-separated)</label><input id="profConditions" /></div>
+        <div class="field"><label data-i18n="emergencyContact">Emergency Contact</label><input id="profEmergencyContact" placeholder="Name & phone" /></div>
+        <button class="btn btn-primary" id="saveProfileBtn" data-i18n="saveProfile">Save Profile</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/voice-assistant.js"></script>
+<script src="/js/dashboard.js"></script>
+</body>
+</html>
